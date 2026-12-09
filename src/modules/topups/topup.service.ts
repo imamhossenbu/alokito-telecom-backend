@@ -13,6 +13,7 @@ import { ActorType } from "../auditLogs/auditLog.model";
 import { notificationService } from "../notifications/notification.service";
 import { UserModel } from "../users/user.model";
 import { logger } from "../../config/logger";
+import { getTelegramBotToken } from "../../shared/utils/telegram-token";
 
 export const topUpService = {
   // ── Customer: Create Top-up request ───────────────────
@@ -381,9 +382,7 @@ export const topUpService = {
 
         const settings = await systemSettingsService.getSettings();
         const botToken =
-          settings.smsIntegration?.telegramBotToken ||
-          process.env.TELEGRAM_BOT_TOKEN ||
-          "8974788916:AAEvyNJ3JOO0PPHI9UwPwXNp01T4HJ6XxdA";
+          getTelegramBotToken(settings);
         const targetChatIds = Array.from(
           new Set(
             [
@@ -728,9 +727,7 @@ export const topUpService = {
 
         const settings = await systemSettingsService.getSettings();
         const botToken =
-          settings.smsIntegration?.telegramBotToken ||
-          process.env.TELEGRAM_BOT_TOKEN ||
-          "8974788916:AAEvyNJ3JOO0PPHI9UwPwXNp01T4HJ6XxdA";
+          getTelegramBotToken(settings);
         const chatId = settings.smsIntegration?.telegramChatId || "-1004457142501";
 
         if (settings.smsIntegration?.isTelegramEnabled !== false && botToken && chatId) {

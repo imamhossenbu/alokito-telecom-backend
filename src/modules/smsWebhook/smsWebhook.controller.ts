@@ -2,6 +2,14 @@ import { Request, Response } from "express";
 import { smsWebhookService } from "./smsWebhook.service";
 import { systemSettingsService } from "../systemSettings/systemSettings.service";
 import { sendSuccess } from "../../shared/utils/api-response";
+import crypto from "crypto";
+
+/** Constant-time string compare, so the key can't be guessed from response timing. */
+function safeEqual(a: string, b: string): boolean {
+  const ha = crypto.createHash("sha256").update(a).digest();
+  const hb = crypto.createHash("sha256").update(b).digest();
+  return crypto.timingSafeEqual(ha, hb);
+}
 
 export const smsWebhookController = {
   /**
@@ -9,14 +17,16 @@ export const smsWebhookController = {
    * (e.g. "SMS Forwarder", "SmsForwarder to HTTP", "fwd2tlg", etc.)
    */
   async handleForwarderWebhook(req: Request, res: Response) {
-    // 1. Verify API key if provided
+    // 1. API key is required: without it anyone could post forged payment or recharge SMS
     const settings = await systemSettingsService.getSettings();
-    const expectedKey = settings.smsIntegration?.forwarderApiKey;
+    const expectedKey = (settings.smsIntegration?.forwarderApiKey || "").trim();
     const authHeader = (req.headers["authorization"] as string) || "";
     const authBearer = authHeader.startsWith("Bearer ") ? authHeader.slice(7).trim() : authHeader.trim();
-    const providedKey = (req.headers["x-api-key"] as string) || authBearer || req.query.apiKey || req.query.key;
+    const providedKey = String(
+      (req.headers["x-api-key"] as string) || authBearer || req.query.apiKey || req.query.key || ""
+    ).trim();
 
-    if (expectedKey && expectedKey.trim().length > 0 && providedKey && providedKey !== expectedKey) {
+    if (!expectedKey || !safeEqual(providedKey, expectedKey)) {
       return res.status(401).json({ success: false, message: "Invalid API key" });
     }
 
