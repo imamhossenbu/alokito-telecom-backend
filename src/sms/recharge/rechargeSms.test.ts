@@ -35,4 +35,10 @@ describe("parseRechargeSms", () => {
   it("ignores a recharge SMS with no phone number", () => {
     expect(parseRechargeSms("Recharge successful. Your balance is Tk 500")).toBeNull();
   });
+
+  it("ignores incoming-money SMS even when the reference says recharge", () => {
+    expect(parseRechargeSms("You have received Tk 500.00 from 01712345678. Ref recharge done. Fee Tk 0.00. TrxID ABC123")).toBeNull();
+    expect(parseRechargeSms("Cash In Tk 500.00 from 01712345678 successful. Ref recharge. TrxID ABC124")).toBeNull();
+    expect(parseRechargeSms("01712345678 থেকে ৫০০ টাকা রিসিভ করেছেন। রেফ: রিচার্জ সফল")).toBeNull();
+  });
 });

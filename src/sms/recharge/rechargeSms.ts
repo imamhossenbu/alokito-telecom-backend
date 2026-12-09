@@ -11,6 +11,9 @@
 const RECHARGE_WORDS = /recharge|flexiload|flexi load|top[\s-]?up|রিচার্জ|ফ্লেক্সিলোড/i;
 const SUCCESS_WORDS = /success|successful|successfully|done|completed|সফল|সম্পন্ন/i;
 const FAILURE_WORDS = /fail|unsuccessful|insufficient|not successful|declined|rejected|ব্যর্থ|অসফল|হয়নি/i;
+// Money coming in (customer payment, Cash In) is never our recharge confirmation,
+// even when the customer typed "recharge" in the reference.
+const INCOMING_MONEY_WORDS = /received|cash in|রিসিভ|ক্যাশ ইন|পেয়েছেন/i;
 const PHONE = /(?:\+?880|0)1[3-9]\d{8}/g;
 
 export interface ParsedRechargeSms {
@@ -28,6 +31,7 @@ export function parseRechargeSms(content: string): ParsedRechargeSms | null {
   if (!content) return null;
   if (!RECHARGE_WORDS.test(content)) return null;
   if (FAILURE_WORDS.test(content)) return null;
+  if (INCOMING_MONEY_WORDS.test(content)) return null;
   if (!SUCCESS_WORDS.test(content)) return null;
 
   const phones: string[] = [];
