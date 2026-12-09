@@ -12,6 +12,8 @@ import { systemSettingsService } from "../systemSettings/systemSettings.service"
 import { poishaToBdt } from "../../shared/utils/money";
 import { logger } from "../../config/logger";
 import { AdminModel } from "../admins/admin.model";
+import { rechargeSmsService } from "../rechargeSms/rechargeSms.service";
+import { getTelegramBotToken } from "../../shared/utils/telegram-token";
 
 export const smsWebhookService = {
   /**
@@ -34,6 +36,20 @@ export const smsWebhookService = {
         logger.warn({ senderPhone, smsContent }, "Rejected SMS from personal mobile number - Potential Fraud Attempt");
         throw new Error(`ব্যক্তিগত মোবাইল নম্বর (${senderPhone}) থেকে আসা SMS গ্রহণযোগ্য নয়। এটি বিকাশ/নগদ/রকেটের অফিশিয়াল SMS নয়।`);
       }
+    }
+
+    // 0b. Recharge-confirmation SMS from the admin's recharge phone: complete the order, not a payment
+    const recharge = await rechargeSmsService.handleSms(smsContent, senderPhone);
+    if (recharge.isRechargeSms) {
+      return {
+        success: true,
+        ...recharge,
+        message: recharge.matched
+          ? "রিচার্জ SMS মিলেছে — অর্ডার অটো সম্পন্ন হয়েছে"
+          : recharge.duplicate
+            ? "রিচার্জ SMS আগেই গ্রহণ করা হয়েছে"
+            : "রিচার্জ SMS গ্রহণ করা হয়েছে — কোনো অর্ডারের সাথে মেলেনি",
+      };
     }
 
     // 1. Normalize and parse SMS (extracts exact date from inside SMS body)
@@ -129,9 +145,7 @@ export const smsWebhookService = {
     if (source === "FORWARDER_WEBHOOK") {
       try {
         const botToken =
-          settings.smsIntegration?.telegramBotToken ||
-          process.env.TELEGRAM_BOT_TOKEN ||
-          "8974788916:AAEvyNJ3JOO0PPHI9UwPwXNp01T4HJ6XxdA";
+          getTelegramBotToken(settings);
         const targetChatIds = Array.from(
           new Set(
             [
@@ -202,9 +216,7 @@ export const smsWebhookService = {
       const settings = await systemSettingsService.getSettings();
       if (settings.smsIntegration?.isTelegramEnabled === false) return;
       const botToken =
-        settings.smsIntegration?.telegramBotToken ||
-        process.env.TELEGRAM_BOT_TOKEN ||
-        "8974788916:AAEvyNJ3JOO0PPHI9UwPwXNp01T4HJ6XxdA";
+        getTelegramBotToken(settings);
       const targetChatIds = Array.from(
         new Set(
           [
@@ -270,9 +282,7 @@ export const smsWebhookService = {
 
     const settings = await systemSettingsService.getSettings();
     const botToken =
-      settings.smsIntegration?.telegramBotToken ||
-      process.env.TELEGRAM_BOT_TOKEN ||
-      "8974788916:AAEvyNJ3JOO0PPHI9UwPwXNp01T4HJ6XxdA";
+      getTelegramBotToken(settings);
 
     // Auto-save admin chat ID if not set or dummy
     if (chatId && chatId !== "99999999") {
@@ -322,6 +332,10 @@ export const smsWebhookService = {
     // Process incoming message as payment SMS
     try {
       const result = await this.ingestSmsContent(text, undefined, "TELEGRAM_BOT");
+      if ("isRechargeSms" in result) {
+        if (botToken) await this.sendTelegramRawMessage(botToken, chatId, `📶 ${result.message}`);
+        return { ok: true };
+      }
       if (botToken) {
         let replyText = "";
         if (result.matched) {

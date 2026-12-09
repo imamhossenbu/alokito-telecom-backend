@@ -4,6 +4,7 @@ import { PaymentDeviceModel, PaymentDeviceStatus } from "./paymentDevice.model";
 import { PaymentPairingSessionModel, PairingStatus } from "./pairing.model";
 import { PaymentSmsEventModel, SmsEventVerificationStatus } from "./smsEvent.model";
 import { normalizeSms } from "../../sms/normalizer/normalizer";
+import { rechargeSmsService } from "../rechargeSms/rechargeSms.service";
 import { poishaToBdt } from "../../shared/utils/money";
 import { signAccessToken } from "../../shared/utils/jwt";
 import { NotFoundError, AppError, ConflictError } from "../../shared/errors/app-error";
@@ -11,6 +12,7 @@ import { logger } from "../../config/logger";
 import { env } from "../../config/env";
 import { auditLogService } from "../auditLogs/auditLog.service";
 import { ActorType } from "../auditLogs/auditLog.model";
+import { getTelegramBotToken } from "../../shared/utils/telegram-token";
 
 function hashPairingCode(code: string): string {
   return crypto.createHash("sha256").update(code).digest("hex");
@@ -321,6 +323,12 @@ export const paymentDeviceService = {
     device.status = PaymentDeviceStatus.CONNECTED;
     await device.save();
 
+    // Recharge-confirmation SMS (admin recharged a customer by hand): complete the order
+    const recharge = await rechargeSmsService.handleSms(smsContent, device.phoneNumber);
+    if (recharge.isRechargeSms) {
+      return { success: true, ...recharge };
+    }
+
     // Parse and normalize SMS content using our rules
     let parsed;
     try {
@@ -380,9 +388,7 @@ export const paymentDeviceService = {
           const { systemSettingsService } = await import("../systemSettings/systemSettings.service");
           const settings = await systemSettingsService.getSettings();
           const botToken =
-            settings.smsIntegration?.telegramBotToken ||
-            process.env.TELEGRAM_BOT_TOKEN ||
-            "8974788916:AAEvyNJ3JOO0PPHI9UwPwXNp01T4HJ6XxdA";
+            getTelegramBotToken(settings);
           const targetChatIds = Array.from(
             new Set(
               [
