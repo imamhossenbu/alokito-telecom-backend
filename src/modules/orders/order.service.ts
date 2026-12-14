@@ -2,6 +2,7 @@ import mongoose, { Types } from "mongoose";
 import { orderRepository } from "./order.repository";
 import { OrderModel, ActivationStatus } from "./order.model";
 import { OfferModel } from "../offers/offer.model";
+import { OperatorModel } from "../operators/operator.model";
 import { DriveOfferModel } from "../driveOffers/driveOffer.model";
 import { userRepository } from "../users/user.repository";
 import { operatorRepository } from "../operators/operator.repository";
@@ -371,8 +372,8 @@ export const orderService = {
       userId,
       phone,
       pin,
-      resolve: async () => {
-        const operator = await operatorRepository.findById(operatorId);
+      resolve: async (mongoSession) => {
+        const operator = await OperatorModel.findById(operatorId).session(mongoSession);
         if (!operator) {
           throw new NotFoundError("OPERATOR_NOT_FOUND", "Operator not found");
         }
@@ -724,6 +725,7 @@ export const orderService = {
     if (query.userId) filter.userId = new Types.ObjectId(query.userId);
     if (query.status) filter.orderStatus = query.status;
     if (query.orderSource) filter.orderSource = query.orderSource;
+    if (["NORMAL", "DRIVE", "RECHARGE"].includes(query.offerType)) filter.offerType = query.offerType;
     return orderRepository.findAll(filter, page, limit);
   },
 

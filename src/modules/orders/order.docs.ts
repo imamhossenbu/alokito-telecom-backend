@@ -12,12 +12,14 @@ const orderSchema = registry.register(
     userId: z.string(),
     userPhone: z.string(),
     operatorId: z.string(),
-    offerId: z.string(),
-    offerType: z.enum(["NORMAL", "DRIVE"]),
+    offerId: z.string().optional(), // absent for RECHARGE
+    offerType: z.enum(["NORMAL", "DRIVE", "RECHARGE"]),
     offerName: z.string(),
     offerValue: z.string(),
     validity: z.string(),
-    price: z.number(), // poisha
+    price: z.number(), // poisha (amount debited from wallet)
+    rechargeAmount: z.number().optional(), // poisha, RECHARGE only: sent to number (amount + bonus)
+    bonusAmount: z.number().optional(), // poisha, RECHARGE only
     paymentMethod: z.enum(["WALLET", "MANUAL"]),
     orderSource: z.enum(["CUSTOMER", "ADMIN_MANUAL"]),
     orderStatus: z.enum(["ACTIVATION_PENDING", "PROCESSING", "COMPLETED", "FAILED", "REFUND_PENDING", "REFUNDED", "CANCELLED"]),

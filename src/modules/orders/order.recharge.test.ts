@@ -3,7 +3,7 @@ import mongoose, { Types } from "mongoose";
 import { orderService } from "./order.service";
 import { orderRepository } from "./order.repository";
 import { userRepository } from "../users/user.repository";
-import { operatorRepository } from "../operators/operator.repository";
+import { OperatorModel } from "../operators/operator.model";
 import { walletRepository } from "../wallets/wallet.repository";
 import { walletTransactionRepository } from "../walletTransactions/walletTransaction.repository";
 import { verifyPin } from "../../shared/utils/pin";
@@ -33,9 +33,9 @@ function setup(balanceBdt: number, operatorStatus: string | null = "ACTIVE") {
   } as any);
   vi.mocked(userRepository.findById).mockResolvedValue({ name: "Rahim", phone: "01711111111", pinHash: "h" } as any);
   vi.mocked(verifyPin).mockResolvedValue(true);
-  vi.mocked(operatorRepository.findById).mockResolvedValue(
-    (operatorStatus ? { _id: new Types.ObjectId(OPERATOR_ID), name: "GP", status: operatorStatus } : null) as any
-  );
+  const operator = operatorStatus ? { _id: new Types.ObjectId(OPERATOR_ID), name: "GP", status: operatorStatus } : null;
+  const opSession = vi.fn().mockResolvedValue(operator);
+  vi.spyOn(OperatorModel, "findById").mockReturnValue({ session: opSession } as any);
   vi.mocked(walletRepository.findByUserId).mockResolvedValue({
     _id: new Types.ObjectId(),
     balance: balanceBdt * 100,
@@ -48,13 +48,14 @@ function setup(balanceBdt: number, operatorStatus: string | null = "ACTIVE") {
       ({ ...data, _id: new Types.ObjectId(), orderNumber: "ORD-1", orderStatus: data.orderStatus, save: vi.fn() }) as any
   );
   vi.mocked(walletTransactionRepository.create).mockResolvedValue({ _id: new Types.ObjectId() } as any);
+  return { opSession };
 }
 
 describe("orderService.createRecharge", () => {
   beforeEach(() => vi.clearAllMocks());
 
   it("debits only the entered amount and stores the bonus separately", async () => {
-    setup(1000);
+    const { opSession } = setup(1000);
     const result = await orderService.createRecharge(USER_ID, OPERATOR_ID, "01712345678", 1000, "1234");
 
     expect(walletRepository.debitBalance).toHaveBeenCalledWith(expect.anything(), 100000, 1, expect.anything());
@@ -69,6 +70,7 @@ describe("orderService.createRecharge", () => {
       expect.anything()
     );
     expect(result).toMatchObject({ bonusAmount: 20, rechargeAmount: 1020, remainingWalletBalance: 0 });
+    expect(opSession).toHaveBeenCalledTimes(1); // operator read inside the transaction
     expect(walletTransactionRepository.create).toHaveBeenCalledWith(
       expect.objectContaining({
         amount: 100000,
@@ -125,5 +127,21 @@ describe("createRechargeBodySchema", () => {
   });
   it.each([20, 50000])("accepts amount %s", (amount) => {
     expect(createRechargeBodySchema.safeParse({ ...base, amount }).success).toBe(true);
+  });
+});
+
+describe("orderService.adminGetOrders offerType filter", () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  it("filters by offerType RECHARGE", async () => {
+    vi.mocked(orderRepository.findAll).mockResolvedValue({} as any);
+    await orderService.adminGetOrders({ offerType: "RECHARGE" }, 1, 20);
+    expect(orderRepository.findAll).toHaveBeenCalledWith({ offerType: "RECHARGE" }, 1, 20);
+  });
+
+  it("ignores unknown offerType values", async () => {
+    vi.mocked(orderRepository.findAll).mockResolvedValue({} as any);
+    await orderService.adminGetOrders({ offerType: { $ne: "x" } }, 1, 20);
+    expect(orderRepository.findAll).toHaveBeenCalledWith({}, 1, 20);
   });
 });
