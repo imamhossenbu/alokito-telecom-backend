@@ -390,8 +390,12 @@ export const orderService = {
             rechargeAmount: bdtToPoisha(totalBdt),
             bonusAmount: bdtToPoisha(bonusBdt),
           },
-          txDescription: `Mobile recharge ৳${totalBdt} to ${phone}`,
-          txMetadata: { recipientPhone: phone, rechargeAmount: totalBdt, bonusAmount: bonusBdt },
+          txDescription: `Mobile recharge ৳${amountBdt} (+৳${bonusBdt} bonus) to ${phone}`,
+          txMetadata: {
+            recipientPhone: phone,
+            rechargeAmount: bdtToPoisha(totalBdt),
+            bonusAmount: bdtToPoisha(bonusBdt),
+          },
         };
       },
       notify: {

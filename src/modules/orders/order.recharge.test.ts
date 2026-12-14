@@ -69,6 +69,14 @@ describe("orderService.createRecharge", () => {
       expect.anything()
     );
     expect(result).toMatchObject({ bonusAmount: 20, rechargeAmount: 1020, remainingWalletBalance: 0 });
+    expect(walletTransactionRepository.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        amount: 100000,
+        description: "Mobile recharge ৳1000 (+৳20 bonus) to 01712345678",
+        metadata: expect.objectContaining({ rechargeAmount: 102000, bonusAmount: 2000 }),
+      }),
+      expect.anything()
+    );
   });
 
   it("rejects with INSUFFICIENT_BALANCE when one taka short, without debiting", async () => {
