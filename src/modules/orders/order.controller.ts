@@ -1,7 +1,7 @@
 import { Request, Response } from "express";
 import { orderService } from "./order.service";
 import { sendSuccess, sendCreated } from "../../shared/utils/api-response";
-import { createOrderBodySchema, adminCreateManualOrderBodySchema } from "./order.schema";
+import { createOrderBodySchema, adminCreateManualOrderBodySchema, createRechargeBodySchema } from "./order.schema";
 import { UnauthorizedError } from "../../shared/errors/app-error";
 
 export const orderController = {
@@ -16,6 +16,21 @@ export const orderController = {
       body.offerId,
       body.offerType,
       body.phone,
+      body.pin
+    );
+    sendCreated(res, result);
+  },
+
+  async createRecharge(req: Request, res: Response) {
+    if (!req.actor || req.actor.type !== "CUSTOMER") {
+      throw new UnauthorizedError();
+    }
+    const body = createRechargeBodySchema.parse(req.body);
+    const result = await orderService.createRecharge(
+      req.actor.userId,
+      body.operatorId,
+      body.phone,
+      body.amount,
       body.pin
     );
     sendCreated(res, result);

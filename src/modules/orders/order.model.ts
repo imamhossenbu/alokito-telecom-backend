@@ -16,13 +16,18 @@ export interface OrderDocument extends Document {
   userId: Types.ObjectId;
   userPhone: string;
   operatorId: Types.ObjectId;
-  offerId: Types.ObjectId;
-  offerType: "NORMAL" | "DRIVE";
+  /** Absent for RECHARGE orders */
+  offerId?: Types.ObjectId;
+  offerType: "NORMAL" | "DRIVE" | "RECHARGE";
   offerName: string;
   offerValue: string;
   validity: string;
   /** Integer poisha snapshot */
   price: number;
+  /** RECHARGE only: integer poisha sent to the number (entered amount + bonus) */
+  rechargeAmount?: number;
+  /** RECHARGE only: integer poisha bonus added by the business, never debited */
+  bonusAmount?: number;
   paymentMethod: "WALLET" | "MANUAL";
   walletTransactionId?: Types.ObjectId;
   orderSource: "CUSTOMER" | "ADMIN_MANUAL";
@@ -47,12 +52,14 @@ const orderSchema = new Schema<OrderDocument>(
     userId: { type: Schema.Types.ObjectId, ref: "User", required: true },
     userPhone: { type: String, required: true },
     operatorId: { type: Schema.Types.ObjectId, ref: "Operator", required: true },
-    offerId: { type: Schema.Types.ObjectId, required: true },
-    offerType: { type: String, enum: ["NORMAL", "DRIVE"], required: true },
+    offerId: { type: Schema.Types.ObjectId, required: false },
+    offerType: { type: String, enum: ["NORMAL", "DRIVE", "RECHARGE"], required: true },
     offerName: { type: String, required: true },
     offerValue: { type: String, required: true },
     validity: { type: String, required: true },
     price: { type: Number, required: true, min: 0 },
+    rechargeAmount: { type: Number, min: 0 },
+    bonusAmount: { type: Number, min: 0 },
     paymentMethod: { type: String, enum: ["WALLET", "MANUAL"], required: true },
     walletTransactionId: { type: Schema.Types.ObjectId, ref: "WalletTransaction" },
     orderSource: { type: String, enum: ["CUSTOMER", "ADMIN_MANUAL"], required: true },

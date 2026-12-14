@@ -1,7 +1,7 @@
 import { z } from "../../shared/utils/zod";
 import { registry } from "../../docs/openapi-registry";
 import { commonErrorResponses } from "../../docs/common-responses";
-import { createOrderBodySchema, adminCreateManualOrderBodySchema } from "./order.schema";
+import { createOrderBodySchema, adminCreateManualOrderBodySchema, createRechargeBodySchema } from "./order.schema";
 
 const orderSchema = registry.register(
   "Order",
@@ -61,6 +61,28 @@ registry.registerPath({
       },
     },
     ...commonErrorResponses,
+  },
+});
+
+registry.registerPath({
+  method: "post",
+  path: "/orders/recharge",
+  tags: ["Orders"],
+  summary: "Request a mobile recharge paid from the wallet (wallet debited the amount; number gets amount + 20 per 1000 bonus)",
+  security: [{ CustomerAuth: [] }],
+  request: {
+    body: {
+      content: {
+        "application/json": {
+          schema: createRechargeBodySchema,
+        },
+      },
+    },
+  },
+  responses: {
+    201: { description: "Recharge order created" },
+    400: { description: "Validation error, wrong PIN, inactive operator or insufficient balance" },
+    401: { description: "Unauthorized" },
   },
 });
 
