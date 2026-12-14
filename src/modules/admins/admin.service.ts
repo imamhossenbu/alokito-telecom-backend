@@ -374,6 +374,15 @@ export const adminProfileService = {
   },
 };
 
+/** Admin notification text for a pending order (offer or recharge). */
+export function pendingOrderMessage(ord: any): string {
+  const name = ord.userId?.name || "User";
+  if (ord.offerType === "RECHARGE") {
+    return `${name} রিচার্জ চেয়েছেন ${ord.userPhone} নম্বরে ৳${poishaToBdt(ord.rechargeAmount || 0)}`;
+  }
+  return `${name} requested ${ord.offerName || ord.offerId?.title || "Offer"} for ৳${poishaToBdt(ord.price || 0)}`;
+}
+
 // Store read notification IDs in memory per admin
 const adminReadNotificationIds = new Set<string>();
 
@@ -429,7 +438,7 @@ export const adminNotificationService = {
       notifications.push({
         id,
         title: `Pending Order: ${ord.orderNumber || ord._id.toString().slice(-6).toUpperCase()}`,
-        message: `${(ord.userId as any)?.name || 'User'} requested ${(ord as any).offerName || (ord.offerId as any)?.title || 'Offer'} for ৳${poishaToBdt(ord.price || 0)}`,
+        message: pendingOrderMessage(ord),
         type: "ORDER",
         isRead: adminReadNotificationIds.has(id),
         createdAt: ord.createdAt,
