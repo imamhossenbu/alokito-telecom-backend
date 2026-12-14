@@ -14,6 +14,7 @@ vi.mock("./rechargeSmsEvent.model", () => ({
     NO_ORDER: "NO_ORDER",
     MULTIPLE_ORDERS: "MULTIPLE_ORDERS",
     ALREADY_DONE: "ALREADY_DONE",
+    AMOUNT_MISMATCH: "AMOUNT_MISMATCH",
   },
 }));
 vi.mock("../orders/order.model", () => ({
@@ -57,6 +58,26 @@ describe("rechargeSmsService.handleSms", () => {
     expect(r.isRechargeSms).toBe(false);
     expect(RechargeSmsEventModel.create).not.toHaveBeenCalled();
     expect(OrderModel.find).not.toHaveBeenCalled();
+  });
+
+  it("does not complete a recharge order when the SMS amount differs", async () => {
+    mockFind([{ ...pendingOrder(), offerType: "RECHARGE", rechargeAmount: 102000 }]);
+
+    const r = await rechargeSmsService.handleSms("Recharge of Tk 1000 to 01712345678 is successful", "GP");
+
+    expect(r).toMatchObject({ isRechargeSms: true, matched: false, reason: "AMOUNT_MISMATCH" });
+    expect(OrderModel.findOneAndUpdate).not.toHaveBeenCalled();
+    expect(event.status).toBe("AMOUNT_MISMATCH");
+  });
+
+  it("completes a recharge order when the SMS amount equals amount + bonus", async () => {
+    const order = { ...pendingOrder(), offerType: "RECHARGE", rechargeAmount: 102000 };
+    mockFind([order]);
+    vi.mocked(OrderModel.findOneAndUpdate).mockResolvedValue({ ...order, orderStatus: OrderStatus.COMPLETED } as any);
+
+    const r = await rechargeSmsService.handleSms("Recharge of Tk 1,020.00 to 01712345678 is successful", "GP");
+
+    expect(r).toMatchObject({ matched: true, orderId: order._id.toString() });
   });
 
   it("auto-completes the one pending order for the recharged number", async () => {

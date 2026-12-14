@@ -27,6 +27,33 @@ function phoneVariants(phone: string): string[] {
   return [`0${core}`, `+880${core}`, `880${core}`];
 }
 
+type SmsCandidate = { offerType?: string; rechargeAmount?: number };
+
+/**
+ * Decide which open order (all already matching the SMS's number) the SMS
+ * completes. Recharge orders also need the SMS amount to equal amount + bonus;
+ * offer orders match by number alone. Anything unclear is left for the admin.
+ */
+export function pickOrderForRechargeSms<T extends SmsCandidate>(
+  candidates: T[],
+  smsAmounts: number[]
+): { order: T } | { status: RechargeSmsMatchStatusType } {
+  if (candidates.length === 0) return { status: RechargeSmsMatchStatus.NO_ORDER };
+
+  const recharges = candidates.filter((c) => c.offerType === "RECHARGE");
+  const offers = candidates.filter((c) => c.offerType !== "RECHARGE");
+  const amountMatches = recharges.filter((c) => smsAmounts.includes((c.rechargeAmount ?? -1) / 100));
+
+  if (amountMatches.length === 1) return { order: amountMatches[0] };
+  if (amountMatches.length > 1) return { status: RechargeSmsMatchStatus.MULTIPLE_ORDERS };
+  // A recharge is open on this number but the amount does not fit: the SMS may be
+  // a short/partial recharge, so never complete anything on it.
+  if (recharges.length > 0) return { status: RechargeSmsMatchStatus.AMOUNT_MISMATCH };
+
+  if (offers.length === 1) return { order: offers[0] };
+  return { status: RechargeSmsMatchStatus.MULTIPLE_ORDERS };
+}
+
 export const rechargeSmsService = {
   /**
    * Called for every SMS the listener forwards. When it is a recharge
@@ -44,6 +71,7 @@ export const rechargeSmsService = {
         rawSms: text,
         sender,
         phones: parsed.phones,
+        amounts: parsed.amounts,
         fingerprint: crypto.createHash("sha256").update(text).digest("hex"),
       });
     } catch (err: any) {
@@ -65,16 +93,18 @@ export const rechargeSmsService = {
       userPhone: { $in: parsed.phones.flatMap(phoneVariants) },
       createdAt: { $gte: new Date(Date.now() - MATCH_WINDOW_MS) },
     })
-      .select("_id userId userPhone walletTransactionId")
-      .limit(2);
+      .select("_id userId userPhone walletTransactionId offerType rechargeAmount")
+      .limit(20);
 
-    if (candidates.length === 0) return finish(RechargeSmsMatchStatus.NO_ORDER);
-    if (candidates.length > 1) {
-      logger.info({ phones: parsed.phones }, "Recharge SMS matches several open orders; left for admin");
-      return finish(RechargeSmsMatchStatus.MULTIPLE_ORDERS);
+    const picked = pickOrderForRechargeSms(candidates, parsed.amounts);
+    if ("status" in picked) {
+      if (picked.status !== RechargeSmsMatchStatus.NO_ORDER) {
+        logger.info({ phones: parsed.phones, amounts: parsed.amounts, status: picked.status }, "Recharge SMS left for admin");
+      }
+      return finish(picked.status);
     }
 
-    const candidate = candidates[0];
+    const candidate = picked.order;
     const now = new Date();
     // The status filter makes this safe against an admin completing it at the same moment.
     const order = await OrderModel.findOneAndUpdate(
