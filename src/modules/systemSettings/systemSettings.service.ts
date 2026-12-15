@@ -1,5 +1,23 @@
 import { SystemSettingsModel, VerificationMode, ISystemSettings } from "./systemSettings.model";
 
+/**
+ * Apps from 1.1.0 read their update info from GitHub (app-config.json); older
+ * ones read it from these settings. Raise this on a release they must get.
+ */
+const CURRENT_APP_RELEASE = {
+  latestVersion: "1.1.5",
+  buildNumber: 16,
+  forceUpdate: true,
+  releaseNotes: "রিচার্জে এখন Wallet থেকে কম টাকা কাটবে (১০০ টাকায় ৯৮ টাকা)। রেজিস্ট্রেশনে আর NID লাগবে না।",
+};
+
+function currentAppRelease(app: "customer" | "admin") {
+  return {
+    ...CURRENT_APP_RELEASE,
+    downloadUrl: `https://github.com/imamhossenbu/drive-offer-customer-app/releases/latest/download/drive-offer-${app}.apk`,
+  };
+}
+
 export class SystemSettingsService {
   private static instance: SystemSettingsService;
 
@@ -76,10 +94,8 @@ export class SystemSettingsService {
             settings.appVersion.customer.downloadUrl = "https://alokito-telecom-backend-sqgt.onrender.com/download/customer";
             needSave = true;
           }
-          if ((settings.appVersion.customer.buildNumber || 0) < 10) {
-            settings.appVersion.customer.buildNumber = 10;
-            settings.appVersion.customer.latestVersion = "1.0.9";
-            settings.appVersion.customer.releaseNotes = "লেটেস্ট বিল্ড: সব অফার এখন দেখা যাবে (GP, Banglalink সহ), সব বাটনের সমান উচ্চতা ও উন্নত ডিজাইন।";
+          if ((settings.appVersion.customer.buildNumber || 0) < CURRENT_APP_RELEASE.buildNumber) {
+            settings.appVersion.customer = currentAppRelease("customer");
             needSave = true;
           }
         }
@@ -98,10 +114,8 @@ export class SystemSettingsService {
             settings.appVersion.admin.downloadUrl = "https://alokito-telecom-backend-sqgt.onrender.com/download/admin";
             needSave = true;
           }
-          if ((settings.appVersion.admin.buildNumber || 0) < 10) {
-            settings.appVersion.admin.buildNumber = 10;
-            settings.appVersion.admin.latestVersion = "1.0.9";
-            settings.appVersion.admin.releaseNotes = "লেটেস্ট বিল্ড: সব অফার এখন দেখা যাবে (GP, Banglalink সহ), সব বাটনের সমান উচ্চতা ও উন্নত ডিজাইন।";
+          if ((settings.appVersion.admin.buildNumber || 0) < CURRENT_APP_RELEASE.buildNumber) {
+            settings.appVersion.admin = currentAppRelease("admin");
             needSave = true;
           }
         }
