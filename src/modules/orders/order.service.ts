@@ -16,7 +16,8 @@ import { ActorType } from "../auditLogs/auditLog.model";
 import { notificationService } from "../notifications/notification.service";
 import { broadcastToAdmins } from "../../config/socket";
 import { logger } from "../../config/logger";
-import { calcRechargeBonus } from "./recharge";
+import { rechargeDiscountPoisha } from "./recharge";
+import { rechargeRulesService } from "../systemSettings/rechargeRules.service";
 
 function escapeHtml(value: unknown): string {
   return String(value ?? "-")
@@ -366,8 +367,10 @@ export const orderService = {
     amountBdt: number,
     pin: string
   ) {
-    const bonusBdt = calcRechargeBonus(amountBdt);
-    const totalBdt = amountBdt + bonusBdt;
+    const amount = bdtToPoisha(amountBdt);
+    const discount = rechargeDiscountPoisha(amountBdt, await rechargeRulesService.list());
+    const discountBdt = poishaToBdt(discount);
+    const debitBdt = poishaToBdt(amount - discount);
     const placed = await placeWalletOrder({
       userId,
       phone,
@@ -381,37 +384,37 @@ export const orderService = {
           throw new AppError("OPERATOR_INACTIVE", "এই অপারেটরে এখন রিচার্জ বন্ধ আছে", 400);
         }
         return {
-          price: bdtToPoisha(amountBdt),
+          price: amount - discount,
           orderFields: {
             operatorId: operator._id,
             offerType: "RECHARGE",
             offerName: "মোবাইল রিচার্জ",
-            offerValue: `৳${totalBdt} (বোনাস ৳${bonusBdt})`,
+            offerValue: `৳${amountBdt}`,
             validity: "-",
-            rechargeAmount: bdtToPoisha(totalBdt),
-            bonusAmount: bdtToPoisha(bonusBdt),
+            rechargeAmount: amount,
+            discountAmount: discount,
           },
-          txDescription: `Mobile recharge ৳${amountBdt} (+৳${bonusBdt} bonus) to ${phone}`,
+          txDescription: `Mobile recharge ৳${amountBdt} (৳${discountBdt} off) to ${phone}`,
           txMetadata: {
             recipientPhone: phone,
-            rechargeAmount: bdtToPoisha(totalBdt),
-            bonusAmount: bdtToPoisha(bonusBdt),
+            rechargeAmount: amount,
+            discountAmount: discount,
           },
         };
       },
       notify: {
         customerTitle: "Recharge Requested",
-        customerMessage: `Recharge request for ${phone} (৳${totalBdt}) received.`,
+        customerMessage: `Recharge request for ${phone} (৳${amountBdt}) received.`,
         socketNotificationTitle: (orderNumber) => `নতুন রিচার্জ: ${orderNumber}`,
-        socketNotificationMessage: `${phone} নম্বরে ৳${totalBdt} রিচার্জ`,
+        socketNotificationMessage: `${phone} নম্বরে ৳${amountBdt} রিচার্জ`,
         telegramText: (ctx) =>
           `📲 <b>নতুন মোবাইল রিচার্জ রিকোয়েস্ট!</b>\n` +
           `━━━━━━━━━━━━━━━━━━━━\n` +
           `🧾 <b>অর্ডার নং:</b> <code>${escapeHtml(ctx.orderNumber)}</code>\n` +
           `📶 <b>অপারেটর:</b> ${escapeHtml(ctx.operatorName)}\n` +
-          `💵 <b>রিচার্জ করতে হবে:</b> ৳${totalBdt}\n` +
-          `🎁 <b>বোনাস:</b> ৳${bonusBdt}\n` +
-          `💳 <b>Wallet থেকে কাটা:</b> ৳${amountBdt}\n` +
+          `💵 <b>রিচার্জ করতে হবে:</b> ৳${amountBdt}\n` +
+          `🎁 <b>ছাড়:</b> ৳${discountBdt}\n` +
+          `💳 <b>Wallet থেকে কাটা:</b> ৳${debitBdt}\n` +
           `📱 <b>নম্বর:</b> <code>${escapeHtml(phone)}</code>\n` +
           `━━━━━━━━━━━━━━━━━━━━\n` +
           `👤 <b>কাস্টমার:</b> ${escapeHtml(ctx.customerName)} (<code>${escapeHtml(ctx.customerPhone)}</code>)\n` +
@@ -420,7 +423,7 @@ export const orderService = {
           `ℹ️ রিচার্জ করে এডমিন অ্যাপ থেকে অর্ডারটি Complete করুন।`,
       },
     });
-    return { ...placed, rechargeAmount: totalBdt, bonusAmount: bonusBdt };
+    return { ...placed, rechargeAmount: amountBdt, discountAmount: discountBdt, debitedAmount: debitBdt };
   },
 
   // ── Admin: Create manual order ────────────────────────

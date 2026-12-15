@@ -24,9 +24,11 @@ export interface OrderDocument extends Document {
   validity: string;
   /** Integer poisha snapshot */
   price: number;
-  /** RECHARGE only: integer poisha sent to the number (entered amount + bonus) */
+  /** RECHARGE only: integer poisha sent to the number (older orders: amount + bonus) */
   rechargeAmount?: number;
-  /** RECHARGE only: integer poisha bonus added by the business, never debited */
+  /** RECHARGE only: integer poisha taken off the wallet debit */
+  discountAmount?: number;
+  /** Older RECHARGE orders only: integer poisha added on top of the paid amount */
   bonusAmount?: number;
   paymentMethod: "WALLET" | "MANUAL";
   walletTransactionId?: Types.ObjectId;
@@ -59,6 +61,7 @@ const orderSchema = new Schema<OrderDocument>(
     validity: { type: String, required: true },
     price: { type: Number, required: true, min: 0 },
     rechargeAmount: { type: Number, min: 0 },
+    discountAmount: { type: Number, min: 0 },
     bonusAmount: { type: Number, min: 0 },
     paymentMethod: { type: String, enum: ["WALLET", "MANUAL"], required: true },
     walletTransactionId: { type: Schema.Types.ObjectId, ref: "WalletTransaction" },

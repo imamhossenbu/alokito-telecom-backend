@@ -24,7 +24,7 @@ registry.registerPath({
   path: "/auth/register",
   tags: ["Auth"],
   summary:
-    "Start self-registration (multipart: fields + nidFrontImage + nidBackImage)",
+    "Start self-registration (multipart; NID fields and images are optional, sent only by older apps)",
   request: {
     body: {
       content: {
@@ -32,10 +32,12 @@ registry.registerPath({
           schema: registerBodySchema.extend({
             nidFrontImage: z
               .string()
-              .openapi({ type: "string", format: "binary" } as never),
+              .openapi({ type: "string", format: "binary" } as never)
+              .optional(),
             nidBackImage: z
               .string()
-              .openapi({ type: "string", format: "binary" } as never),
+              .openapi({ type: "string", format: "binary" } as never)
+              .optional(),
           }),
         },
       },

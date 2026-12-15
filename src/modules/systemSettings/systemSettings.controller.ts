@@ -1,7 +1,15 @@
 import { Request, Response } from "express";
 import { systemSettingsService } from "./systemSettings.service";
+import { rechargeRulesService } from "./rechargeRules.service";
 import { sendSuccess } from "../../shared/utils/api-response";
 import { UnauthorizedError } from "../../shared/errors/app-error";
+
+function requireAdminId(req: Request): string {
+  if (!req.actor || req.actor.type !== "ADMIN") {
+    throw new UnauthorizedError();
+  }
+  return req.actor.adminId;
+}
 
 export const systemSettingsController = {
   async getPublicSettings(req: Request, res: Response) {
@@ -32,6 +40,7 @@ export const systemSettingsController = {
         manualVerificationNote: settings.manualVerificationNote,
         serviceStatus: normalizedServiceStatus,
         appVersion: settings.appVersion,
+        rechargeRules: settings.rechargeRules,
       },
     });
   },
@@ -63,5 +72,27 @@ export const systemSettingsController = {
     }
     const settings = await systemSettingsService.updateSettings(req.body);
     sendSuccess(res, { data: settings });
+  },
+
+  async adminListRechargeRules(req: Request, res: Response) {
+    requireAdminId(req);
+    sendSuccess(res, { data: await rechargeRulesService.list() });
+  },
+
+  async adminAddRechargeRule(req: Request, res: Response) {
+    const adminId = requireAdminId(req);
+    sendSuccess(res, { data: await rechargeRulesService.add(req.body, adminId) });
+  },
+
+  async adminUpdateRechargeRule(req: Request, res: Response) {
+    const adminId = requireAdminId(req);
+    sendSuccess(res, {
+      data: await rechargeRulesService.update(Number(req.params.minAmount), req.body, adminId),
+    });
+  },
+
+  async adminDeleteRechargeRule(req: Request, res: Response) {
+    const adminId = requireAdminId(req);
+    sendSuccess(res, { data: await rechargeRulesService.remove(Number(req.params.minAmount), adminId) });
   },
 };

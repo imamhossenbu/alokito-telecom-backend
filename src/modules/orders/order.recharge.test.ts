@@ -8,6 +8,7 @@ import { walletRepository } from "../wallets/wallet.repository";
 import { walletTransactionRepository } from "../walletTransactions/walletTransaction.repository";
 import { verifyPin } from "../../shared/utils/pin";
 import { createRechargeBodySchema } from "./order.schema";
+import { rechargeRulesService } from "../systemSettings/rechargeRules.service";
 import { AppError, NotFoundError } from "../../shared/errors/app-error";
 
 vi.mock("./order.repository");
@@ -33,6 +34,7 @@ function setup(balanceBdt: number, operatorStatus: string | null = "ACTIVE") {
   } as any);
   vi.mocked(userRepository.findById).mockResolvedValue({ name: "Rahim", phone: "01711111111", pinHash: "h" } as any);
   vi.mocked(verifyPin).mockResolvedValue(true);
+  vi.spyOn(rechargeRulesService, "list").mockResolvedValue([{ minAmount: 20, per100: 2 }]);
   const operator = operatorStatus ? { _id: new Types.ObjectId(OPERATOR_ID), name: "GP", status: operatorStatus } : null;
   const opSession = vi.fn().mockResolvedValue(operator);
   vi.spyOn(OperatorModel, "findById").mockReturnValue({ session: opSession } as any);
@@ -54,41 +56,61 @@ function setup(balanceBdt: number, operatorStatus: string | null = "ACTIVE") {
 describe("orderService.createRecharge", () => {
   beforeEach(() => vi.clearAllMocks());
 
-  it("debits only the entered amount and stores the bonus separately", async () => {
+  it("sends the entered amount and debits it minus the discount", async () => {
     const { opSession } = setup(1000);
     const result = await orderService.createRecharge(USER_ID, OPERATOR_ID, "01712345678", 1000, "1234");
 
-    expect(walletRepository.debitBalance).toHaveBeenCalledWith(expect.anything(), 100000, 1, expect.anything());
+    expect(walletRepository.debitBalance).toHaveBeenCalledWith(expect.anything(), 98000, 1, expect.anything());
     expect(orderRepository.create).toHaveBeenCalledWith(
       expect.objectContaining({
-        price: 100000,
-        rechargeAmount: 102000,
-        bonusAmount: 2000,
+        price: 98000,
+        rechargeAmount: 100000,
+        discountAmount: 2000,
         offerType: "RECHARGE",
         userPhone: "01712345678",
       }),
       expect.anything()
     );
-    expect(result).toMatchObject({ bonusAmount: 20, rechargeAmount: 1020, remainingWalletBalance: 0 });
+    expect(result).toMatchObject({ rechargeAmount: 1000, discountAmount: 20, debitedAmount: 980, remainingWalletBalance: 20 });
     expect(opSession).toHaveBeenCalledTimes(1); // operator read inside the transaction
     expect(walletTransactionRepository.create).toHaveBeenCalledWith(
       expect.objectContaining({
-        amount: 100000,
-        description: "Mobile recharge ৳1000 (+৳20 bonus) to 01712345678",
-        metadata: expect.objectContaining({ rechargeAmount: 102000, bonusAmount: 2000 }),
+        amount: 98000,
+        description: "Mobile recharge ৳1000 (৳20 off) to 01712345678",
+        metadata: expect.objectContaining({ rechargeAmount: 100000, discountAmount: 2000 }),
       }),
       expect.anything()
     );
   });
 
+  it("debits to the exact poisha", async () => {
+    setup(1000);
+    const result = await orderService.createRecharge(USER_ID, OPERATOR_ID, "01712345678", 333, "1234");
+    expect(walletRepository.debitBalance).toHaveBeenCalledWith(expect.anything(), 32634, 1, expect.anything());
+    expect(result).toMatchObject({ debitedAmount: 326.34, remainingWalletBalance: 673.66 });
+  });
+
+  it("debits the full amount when there are no rules", async () => {
+    setup(100);
+    vi.mocked(rechargeRulesService.list).mockResolvedValue([]);
+    await orderService.createRecharge(USER_ID, OPERATOR_ID, "01712345678", 100, "1234");
+    expect(walletRepository.debitBalance).toHaveBeenCalledWith(expect.anything(), 10000, 1, expect.anything());
+  });
+
+  it("accepts a balance that covers only the discounted price", async () => {
+    setup(98);
+    const result = await orderService.createRecharge(USER_ID, OPERATOR_ID, "01712345678", 100, "1234");
+    expect(result).toMatchObject({ remainingWalletBalance: 0 });
+  });
+
   it("rejects with INSUFFICIENT_BALANCE when one taka short, without debiting", async () => {
-    setup(999);
+    setup(979);
     const err = await orderService
       .createRecharge(USER_ID, OPERATOR_ID, "01712345678", 1000, "1234")
       .catch((e) => e);
     expect(err).toBeInstanceOf(AppError);
     expect(err.code).toBe("INSUFFICIENT_BALANCE");
-    expect(err.details).toEqual({ balance: 999, required: 1000, shortfall: 1 });
+    expect(err.details).toEqual({ balance: 979, required: 980, shortfall: 1 });
     expect(walletRepository.debitBalance).not.toHaveBeenCalled();
   });
 

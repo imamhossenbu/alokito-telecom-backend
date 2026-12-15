@@ -18,8 +18,9 @@ const orderSchema = registry.register(
     offerValue: z.string(),
     validity: z.string(),
     price: z.number(), // poisha (amount debited from wallet)
-    rechargeAmount: z.number().optional(), // poisha, RECHARGE only: sent to number (amount + bonus)
-    bonusAmount: z.number().optional(), // poisha, RECHARGE only
+    rechargeAmount: z.number().optional(), // poisha, RECHARGE only: sent to number
+    discountAmount: z.number().optional(), // poisha, RECHARGE only: taken off the wallet debit
+    bonusAmount: z.number().optional(), // poisha, older RECHARGE orders only
     paymentMethod: z.enum(["WALLET", "MANUAL"]),
     orderSource: z.enum(["CUSTOMER", "ADMIN_MANUAL"]),
     orderStatus: z.enum(["ACTIVATION_PENDING", "PROCESSING", "COMPLETED", "FAILED", "REFUND_PENDING", "REFUNDED", "CANCELLED"]),
@@ -70,7 +71,7 @@ registry.registerPath({
   method: "post",
   path: "/orders/recharge",
   tags: ["Orders"],
-  summary: "Request a mobile recharge paid from the wallet (wallet debited the amount; number gets amount + 20 per 1000 bonus)",
+  summary: "Request a mobile recharge paid from the wallet (number gets the amount; wallet debited the amount minus the admin-set discount)",
   security: [{ CustomerAuth: [] }],
   request: {
     body: {

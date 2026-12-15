@@ -1,4 +1,5 @@
 import mongoose, { Schema, Document } from "mongoose";
+import { DEFAULT_RECHARGE_RULES, RechargeRule } from "../orders/recharge";
 
 export enum VerificationMode {
   AUTO = "AUTO",
@@ -59,6 +60,8 @@ export interface ISystemSettings extends Document {
   smsIntegration: ISmsIntegration;
   manualVerificationNote: string;
   prayerTimesDistrict: string;
+  /** Wallet discount on mobile recharge; empty means no discount */
+  rechargeRules: RechargeRule[];
   serviceStatus: {
     prayerBreak: IServiceStatusItem;
     nightBreak: IServiceStatusItem;
@@ -130,6 +133,10 @@ const SystemSettingsSchema = new Schema<ISystemSettings>(
       default: "ম্যানুয়াল ভেরিফিকেশন মোড সক্রিয় রয়েছে। আপনার পেমেন্ট ট্রানজ্যাকশন এডমিন রিভিউ সাপেক্ষে দ্রুত ব্যালেন্স যুক্ত হবে।",
     },
     prayerTimesDistrict: { type: String, default: "Dhaka" },
+    rechargeRules: {
+      type: [{ _id: false, minAmount: { type: Number, required: true }, per100: { type: Number, required: true } }],
+      default: () => DEFAULT_RECHARGE_RULES.map((r) => ({ ...r })),
+    },
     serviceStatus: {
       prayerBreak: {
         active: { type: Boolean, default: false },

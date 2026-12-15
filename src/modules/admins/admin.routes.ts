@@ -431,4 +431,26 @@ router.patch(
   asyncHandler(systemSettingsController.adminUpdateSettings),
 );
 
+// ── Mobile recharge wallet discount ───────────────────
+router.get(
+  "/recharge-rules",
+  adminMiddleware,
+  asyncHandler(systemSettingsController.adminListRechargeRules),
+);
+router.post(
+  "/recharge-rules",
+  adminMiddleware,
+  asyncHandler(systemSettingsController.adminAddRechargeRule),
+);
+router.patch(
+  "/recharge-rules/:minAmount",
+  adminMiddleware,
+  asyncHandler(systemSettingsController.adminUpdateRechargeRule),
+);
+router.delete(
+  "/recharge-rules/:minAmount",
+  adminMiddleware,
+  asyncHandler(systemSettingsController.adminDeleteRechargeRule),
+);
+
 export default router;
