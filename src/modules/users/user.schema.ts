@@ -83,3 +83,12 @@ export type AdminUpdateCustomerBody = z.infer<
 export const idParamsSchema = z.object({
   id: z.string().min(1),
 });
+
+// ── POST /users/me/delete ─────────────────────────────
+export const deleteAccountBodySchema = z.object({
+  pin: z
+    .string()
+    .regex(/^\d{4,6}$/, "PIN must be 4 to 6 digits")
+    .openapi({ example: "1234" }),
+});
+export type DeleteAccountBody = z.infer<typeof deleteAccountBodySchema>;

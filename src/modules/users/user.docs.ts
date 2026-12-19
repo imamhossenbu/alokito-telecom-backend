@@ -4,6 +4,7 @@ import { commonErrorResponses } from "../../docs/common-responses";
 import {
   updateProfileBodySchema,
   createCustomerBodySchema,
+  deleteAccountBodySchema,
 } from "./user.schema";
 import { changePinBodySchema } from "../auth/auth.schema";
 
@@ -152,6 +153,29 @@ registry.registerPath({
       description: "Customer created",
       content: {
         "application/json": { schema: z.object({ userId: z.string() }) },
+      },
+    },
+    ...commonErrorResponses,
+  },
+});
+
+registry.registerPath({
+  method: "post",
+  path: "/users/me/delete",
+  tags: ["Users"],
+  summary:
+    "Delete the current customer's account. Erases personal data, keeps anonymised order and wallet records. Refused (409) while an order or top-up is pending.",
+  security: [{ CustomerAuth: [] }],
+  request: {
+    body: { content: { "application/json": { schema: deleteAccountBodySchema } } },
+  },
+  responses: {
+    200: {
+      description: "Account deleted",
+      content: {
+        "application/json": {
+          schema: z.object({ success: z.boolean(), data: z.object({ deleted: z.boolean() }) }),
+        },
       },
     },
     ...commonErrorResponses,

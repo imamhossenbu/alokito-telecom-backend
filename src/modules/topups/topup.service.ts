@@ -5,7 +5,8 @@ import { PaymentDeviceModel, PaymentDeviceStatus } from "../paymentDevices/payme
 import { PaymentSmsEventModel, SmsEventVerificationStatus } from "../paymentDevices/smsEvent.model";
 import { walletRepository } from "../wallets/wallet.repository";
 import { walletTransactionRepository } from "../walletTransactions/walletTransaction.repository";
-import { AppError, NotFoundError, ConflictError } from "../../shared/errors/app-error";
+import { AppError, NotFoundError, ConflictError, ForbiddenError } from "../../shared/errors/app-error";
+import { AccountStatus } from "../../shared/enums";
 import { bdtToPoisha, poishaToBdt } from "../../shared/utils/money";
 import { env } from "../../config/env";
 import { auditLogService } from "../auditLogs/auditLog.service";
@@ -24,6 +25,16 @@ export const topUpService = {
     transactionId?: string,
     senderPhone?: string
   ) {
+    // Access tokens live for a year and are not checked against the account,
+    // so a deleted or blocked account must be refused here explicitly.
+    const owner = await UserModel.findById(userId).select("accountStatus").lean();
+    if (!owner || owner.accountStatus === AccountStatus.DELETED) {
+      throw new NotFoundError("USER_NOT_FOUND", "User not found");
+    }
+    if (owner.accountStatus === AccountStatus.BLOCKED || owner.accountStatus === AccountStatus.SUSPENDED) {
+      throw new ForbiddenError("This account has been blocked. Contact support.");
+    }
+
     // 1. Find active connected payment device for the requested provider
     const threshold = Date.now() - env.DEVICE_HEARTBEAT_TIMEOUT_SECONDS * 1000;
     const device = await PaymentDeviceModel.findOne({

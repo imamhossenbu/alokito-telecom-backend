@@ -9,7 +9,9 @@ import {
   updateProfileBodySchema,
   createCustomerBodySchema,
   deviceIdParamsSchema,
+  deleteAccountBodySchema,
 } from "./user.schema";
+import { accountDeletionService } from "./accountDeletion.service";
 import { changePinBodySchema } from "../auth/auth.schema";
 
 function requireCustomer(req: Request): string {
@@ -39,6 +41,13 @@ export const userController = {
     if (!file) throw new ValidationError("profileImage file is required");
     const data = await userService.uploadProfileImage(userId, file);
     sendSuccess(res, { data });
+  },
+
+  async deleteMe(req: Request, res: Response) {
+    const userId = requireCustomer(req);
+    const { pin } = deleteAccountBodySchema.parse(req.body);
+    await accountDeletionService.deleteOwnAccount(userId, pin);
+    sendSuccess(res, { data: { deleted: true } });
   },
 
   async getIdentity(req: Request, res: Response) {

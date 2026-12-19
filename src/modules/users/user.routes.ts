@@ -8,6 +8,7 @@ import { registrationRateLimiter } from "../../middleware/rateLimit.middleware";
 import {
   updateProfileBodySchema,
   createCustomerBodySchema,
+  deleteAccountBodySchema,
 } from "./user.schema";
 import { changePinBodySchema } from "../auth/auth.schema";
 
@@ -32,6 +33,11 @@ router.post(
   asyncHandler(userController.changePin),
 );
 router.get("/me/pin", asyncHandler(userController.getMyPin));
+router.post(
+  "/me/delete",
+  validate({ body: deleteAccountBodySchema }),
+  asyncHandler(userController.deleteMe),
+);
 router.get("/me/identity", asyncHandler(userController.getIdentity));
 router.get(
   "/me/trusted-devices",
