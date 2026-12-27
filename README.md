@@ -1,16 +1,36 @@
-# 🚀 Alokito Telecom (Drive Offer) — Core Backend Engine
+<div align="center">
 
-[![Node.js Version](https://img.shields.io/badge/node-%3E%3D18.0.0-brightgreen.svg)](https://nodejs.org/)
-[![TypeScript](https://img.shields.io/badge/TypeScript-5.5-blue.svg)](https://www.typescriptlang.org/)
-[![Express](https://img.shields.io/badge/Express-4.19-lightgrey.svg)](https://expressjs.com/)
-[![MongoDB](https://img.shields.io/badge/MongoDB-Mongoose%208-green.svg)](https://mongoosejs.com/)
-[![Redis](https://img.shields.io/badge/Redis-BullMQ-red.svg)](https://redis.io/)
-[![Socket.io](https://img.shields.io/badge/Socket.io-4.8-black.svg)](https://socket.io/)
-[![License](https://img.shields.io/badge/license-Proprietary-yellow.svg)]()
+<img src="docs/images/cover.webp" width="100%" alt="Alokito Telecom website and mobile app">
 
-The central REST API and WebSocket orchestration engine powering the **Alokito Telecom** ecosystem. Designed specifically for the high-volume telecom drive offer, mobile recharge, and instant automated wallet top-up industry in Bangladesh.
+# Alokito Telecom Backend
 
-It coordinates between the **Customer Mobile App**, **Executive Admin App**, and dedicated **Android SMS Listener Devices** to deliver an automated, end-to-end telecom pack fulfillment and fintech ledger experience.
+**Mobile recharge, drive offers and a self-verifying wallet for Bangladesh**
+
+<img src="https://img.shields.io/badge/Express-000000?style=flat-square&logo=express&logoColor=white" alt="Express">
+<img src="https://img.shields.io/badge/TypeScript-3178C6?style=flat-square&logo=typescript&logoColor=white" alt="TypeScript">
+<img src="https://img.shields.io/badge/MongoDB-47A248?style=flat-square&logo=mongodb&logoColor=white" alt="MongoDB">
+<img src="https://img.shields.io/badge/Redis-DC382D?style=flat-square&logo=redis&logoColor=white" alt="Redis">
+<img src="https://img.shields.io/badge/Socket.IO-010101?style=flat-square&logo=socketdotio&logoColor=white" alt="Socket.IO">
+<img src="https://img.shields.io/badge/Node.js-339933?style=flat-square&logo=nodedotjs&logoColor=white" alt="Node.js">
+
+<a href="https://imamhossenbu.github.io/alokito-telecom-website/"><b>Website</b></a> &nbsp;·&nbsp; <a href="https://github.com/imamhossenbu/drive-offer-customer-app"><b>Customer app repo</b></a> &nbsp;·&nbsp; <a href="#-api-reference-catalog"><b>API reference</b></a>
+
+</div>
+
+---
+
+Customers top up a wallet with bKash, Nagad, Rocket or Upay, then buy internet and minute packs or recharge any of the five operators. This API connects the customer app, the admin app and the Android device that reads payment messages.
+
+## Highlights
+
+- **Top-ups confirm themselves.** A listener phone forwards payment SMS, and the API matches the transaction ID to credit the wallet.
+- **Money is never a float.** Balances are whole poisha, and every change is recorded inside a MongoDB transaction.
+- **Failed orders refund automatically**, straight back to the customer's wallet.
+- **Live updates.** New orders and notifications arrive over Socket.IO.
+
+## Inside the app
+
+<img src="docs/images/app.webp" width="100%" alt="Home, drive offers, add money and profile screens">
 
 ---
 
